@@ -11,8 +11,65 @@
     force: false
     min_ram_mb: 24576
     min_disk_mb: 20480
+    # Controller locale (lookup, not ansible_env): survive become/sudo.
+    # English by default; French only when LC_ALL / LC_MESSAGES / LANG starts with fr.
+    qwen_locale: "{{ (lookup('env', 'LC_ALL') | trim) or (lookup('env', 'LC_MESSAGES') | trim) or (lookup('env', 'LANG') | trim) }}"
+    qwen_lang: "{{ 'fr' if (qwen_locale | lower | regex_search('^fr')) else 'en' }}"
+    qwen_i18n:
+      en:
+        measure_disk: "Measure free disk space on /"
+        check_resources: "Check RAM and disk space"
+        deps_official: "Dependencies for the official Ollama script (curl, zstd)"
+        find_binary: "Look for an existing ollama binary"
+        install_ollama: "Install Ollama on the machine"
+        check_systemd: "Check whether systemd is usable"
+        start_ollama: "Start Ollama on the machine"
+        start_serve: "Start ollama serve without systemd"
+        wait_api: "Wait for the Ollama API"
+        pull_host: "Pull the model on the machine ({{ model }})"
+        install_docker: "Install Docker"
+        start_docker: "Start Docker"
+        inspect_container: "Check whether the container exists"
+        create_container: "Create the Ollama container"
+        start_container: "Start the Ollama container"
+        wait_api_docker: "Wait for the Ollama API in the container"
+        pull_docker: "Pull the model in the container ({{ model }})"
+        stop_ollama: "Stop Ollama on the machine"
+        stop_serve: "Stop the manual ollama serve"
+        remove_program: "Remove the Ollama program"
+        reload_systemd: "Reload systemd"
+        remove_models: "Remove the models"
+        remove_user: "Remove the ollama user"
+        remove_container: "Remove the Ollama container"
+        remove_volume: "Remove the model volume"
+      fr:
+        measure_disk: "Mesurer l'espace disque libre sur /"
+        check_resources: "Vérifier la RAM et l'espace disque"
+        deps_official: "Dépendances du script officiel Ollama (curl, zstd)"
+        find_binary: "Chercher un binaire ollama déjà présent"
+        install_ollama: "Installer Ollama sur la machine"
+        check_systemd: "Vérifier si systemd est utilisable"
+        start_ollama: "Démarrer Ollama sur la machine"
+        start_serve: "Démarrer ollama serve sans systemd"
+        wait_api: "Attendre l'API Ollama"
+        pull_host: "Télécharger le modèle sur la machine ({{ model }})"
+        install_docker: "Installer Docker"
+        start_docker: "Démarrer Docker"
+        inspect_container: "Voir si le conteneur existe"
+        create_container: "Créer le conteneur Ollama"
+        start_container: "Démarrer le conteneur Ollama"
+        wait_api_docker: "Attendre l'API Ollama dans le conteneur"
+        pull_docker: "Télécharger le modèle dans le conteneur ({{ model }})"
+        stop_ollama: "Arrêter Ollama sur la machine"
+        stop_serve: "Arrêter ollama serve manuel"
+        remove_program: "Retirer le programme Ollama"
+        reload_systemd: "Recharger systemd"
+        remove_models: "Retirer les modèles"
+        remove_user: "Retirer l'utilisateur ollama"
+        remove_container: "Retirer le conteneur Ollama"
+        remove_volume: "Retirer le volume des modèles"
   tasks:
-    - name: Mesurer l'espace disque libre sur /
+    - name: "{{ qwen_i18n[qwen_lang].measure_disk }}"
       ansible.builtin.set_fact:
         qwen_free_disk_mb: >-
           {{
@@ -26,25 +83,30 @@
           }}
       when: not remove | bool
 
-    - name: Vérifier la RAM et l'espace disque
+    - name: "{{ qwen_i18n[qwen_lang].check_resources }}"
       ansible.builtin.assert:
         that:
           - (force | bool) or ((ansible_facts["memtotal_mb"] | int) >= (min_ram_mb | int))
           - (force | bool) or ((qwen_free_disk_mb | int) >= (min_disk_mb | int))
         fail_msg: >-
-          Cette machine n'a pas assez de ressources pour {{ model }}
-          (18 Go, https://ollama.com/library/qwen3.8).
-          RAM : {{ ansible_facts["memtotal_mb"] }} Mo (il faut au moins {{ min_ram_mb }} Mo, environ 24 Go).
-          Disque libre sur / : {{ qwen_free_disk_mb }} Mo (il faut au moins {{ min_disk_mb }} Mo, environ 20 Go).
-          Pour ignorer cette vérification : -e force=true.
-          This machine does not have enough resources for {{ model }}
-          (18 GB, https://ollama.com/library/qwen3.8).
-          RAM: {{ ansible_facts["memtotal_mb"] }} MB (need at least {{ min_ram_mb }} MB, about 24 GB).
-          Free disk on /: {{ qwen_free_disk_mb }} MB (need at least {{ min_disk_mb }} MB, about 20 GB).
-          To skip this check: -e force=true.
+          {{
+            (
+              "Cette machine n'a pas assez de ressources pour " ~ model ~ " (18 Go, https://ollama.com/library/qwen3.8). "
+              ~ "RAM : " ~ (ansible_facts["memtotal_mb"] | string) ~ " Mo (il faut au moins " ~ (min_ram_mb | string) ~ " Mo, environ 24 Go). "
+              ~ "Disque libre sur / : " ~ (qwen_free_disk_mb | string) ~ " Mo (il faut au moins " ~ (min_disk_mb | string) ~ " Mo, environ 20 Go). "
+              ~ "Pour ignorer cette vérification : -e force=true."
+            )
+            if qwen_lang == "fr" else
+            (
+              "This machine does not have enough resources for " ~ model ~ " (18 GB, https://ollama.com/library/qwen3.8). "
+              ~ "RAM: " ~ (ansible_facts["memtotal_mb"] | string) ~ " MB (need at least " ~ (min_ram_mb | string) ~ " MB, about 24 GB). "
+              ~ "Free disk on /: " ~ (qwen_free_disk_mb | string) ~ " MB (need at least " ~ (min_disk_mb | string) ~ " MB, about 20 GB). "
+              ~ "To skip this check: -e force=true."
+            )
+          }}
       when: not remove | bool
 
-    - name: Dépendances du script officiel Ollama (curl, zstd)
+    - name: "{{ qwen_i18n[qwen_lang].deps_official }}"
       ansible.builtin.package:
         name:
           - curl
@@ -52,7 +114,7 @@
         state: present
       when: not remove | bool and not use_docker | bool
 
-    - name: Chercher un binaire ollama déjà présent
+    - name: "{{ qwen_i18n[qwen_lang].find_binary }}"
       ansible.builtin.stat:
         path: "{{ item }}"
       loop:
@@ -61,7 +123,7 @@
       register: ollama_bins
       when: not remove | bool and not use_docker | bool
 
-    - name: Installer Ollama sur la machine
+    - name: "{{ qwen_i18n[qwen_lang].install_ollama }}"
       ansible.builtin.shell: |
         set -o pipefail
         curl -fsSL https://ollama.com/install.sh | sh
@@ -73,13 +135,13 @@
         - not use_docker | bool
         - not (ollama_bins.results | selectattr('stat.exists') | list)
 
-    - name: Vérifier si systemd est utilisable
+    - name: "{{ qwen_i18n[qwen_lang].check_systemd }}"
       ansible.builtin.stat:
         path: /run/systemd/system
       register: systemd_run
       when: not use_docker | bool
 
-    - name: Démarrer Ollama sur la machine
+    - name: "{{ qwen_i18n[qwen_lang].start_ollama }}"
       ansible.builtin.systemd:
         name: ollama
         state: started
@@ -89,7 +151,7 @@
         - not use_docker | bool
         - systemd_run.stat.exists | default(false)
 
-    - name: Démarrer ollama serve sans systemd
+    - name: "{{ qwen_i18n[qwen_lang].start_serve }}"
       ansible.builtin.shell: |
         set -e
         if curl -fsS -o /dev/null http://127.0.0.1:11434/api/tags; then
@@ -123,7 +185,7 @@
         - not use_docker | bool
         - not (systemd_run.stat.exists | default(false))
 
-    - name: Attendre l'API Ollama
+    - name: "{{ qwen_i18n[qwen_lang].wait_api }}"
       ansible.builtin.uri:
         url: http://127.0.0.1:11434/api/tags
         status_code: 200
@@ -133,7 +195,7 @@
       delay: 1
       when: not remove | bool and not use_docker | bool
 
-    - name: Télécharger le modèle sur la machine ({{ model }})
+    - name: "{{ qwen_i18n[qwen_lang].pull_host }}"
       ansible.builtin.command: ollama pull {{ model }}
       environment:
         PATH: /usr/local/bin:/usr/bin:/bin
@@ -142,7 +204,7 @@
       changed_when: pulled.rc == 0
       when: not remove | bool and not use_docker | bool
 
-    - name: Installer Docker
+    - name: "{{ qwen_i18n[qwen_lang].install_docker }}"
       ansible.builtin.shell: |
         set -o pipefail
         curl -fsSL https://get.docker.com | sh
@@ -151,14 +213,14 @@
         creates: /usr/bin/docker
       when: not remove | bool and use_docker | bool
 
-    - name: Démarrer Docker
+    - name: "{{ qwen_i18n[qwen_lang].start_docker }}"
       ansible.builtin.systemd:
         name: docker
         state: started
         enabled: true
       when: not remove | bool and use_docker | bool
 
-    - name: Voir si le conteneur existe
+    - name: "{{ qwen_i18n[qwen_lang].inspect_container }}"
       ansible.builtin.command:
         argv:
           - docker
@@ -171,19 +233,19 @@
       failed_when: false
       when: not remove | bool and use_docker | bool
 
-    - name: Créer le conteneur Ollama
+    - name: "{{ qwen_i18n[qwen_lang].create_container }}"
       ansible.builtin.command: >-
         docker run -d --name ollama --restart unless-stopped
         -p 11434:11434 -v ollama:/root/.ollama ollama/ollama
       changed_when: true
       when: not remove | bool and use_docker | bool and ollama_state.rc != 0
 
-    - name: Démarrer le conteneur Ollama
+    - name: "{{ qwen_i18n[qwen_lang].start_container }}"
       ansible.builtin.command: docker start ollama
       changed_when: true
       when: not remove | bool and use_docker | bool and ollama_state.rc == 0 and ollama_state.stdout != "true"
 
-    - name: Attendre l'API Ollama dans le conteneur
+    - name: "{{ qwen_i18n[qwen_lang].wait_api_docker }}"
       ansible.builtin.uri:
         url: http://127.0.0.1:11434/api/tags
         status_code: 200
@@ -193,13 +255,13 @@
       delay: 1
       when: not remove | bool and use_docker | bool
 
-    - name: Télécharger le modèle dans le conteneur ({{ model }})
+    - name: "{{ qwen_i18n[qwen_lang].pull_docker }}"
       ansible.builtin.command: docker exec ollama ollama pull {{ model }}
       register: pulled_container
       changed_when: pulled_container.rc == 0
       when: not remove | bool and use_docker | bool
 
-    - name: Arrêter Ollama sur la machine
+    - name: "{{ qwen_i18n[qwen_lang].stop_ollama }}"
       ansible.builtin.systemd:
         name: ollama
         state: stopped
@@ -211,7 +273,7 @@
         and 'not found' not in (stopped_unit.msg | default(''))
       when: remove | bool and not use_docker | bool and (systemd_run.stat.exists | default(false))
 
-    - name: Arrêter ollama serve manuel
+    - name: "{{ qwen_i18n[qwen_lang].stop_serve }}"
       ansible.builtin.shell: |
         if [ -f /var/run/ollama-serve.pid ]; then
           kill "$(cat /var/run/ollama-serve.pid)" 2>/dev/null || true
@@ -223,7 +285,7 @@
       changed_when: true
       when: remove | bool and not use_docker | bool
 
-    - name: Retirer le programme Ollama
+    - name: "{{ qwen_i18n[qwen_lang].remove_program }}"
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -233,12 +295,12 @@
         - /etc/systemd/system/ollama.service
       when: remove | bool and not use_docker | bool
 
-    - name: Recharger systemd
+    - name: "{{ qwen_i18n[qwen_lang].reload_systemd }}"
       ansible.builtin.systemd:
         daemon_reload: true
       when: remove | bool and not use_docker | bool and (systemd_run.stat.exists | default(false))
 
-    - name: Retirer les modèles
+    - name: "{{ qwen_i18n[qwen_lang].remove_models }}"
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -247,14 +309,14 @@
         - /root/.ollama
       when: remove | bool and remove_data | bool and not use_docker | bool
 
-    - name: Retirer l'utilisateur ollama
+    - name: "{{ qwen_i18n[qwen_lang].remove_user }}"
       ansible.builtin.user:
         name: ollama
         state: absent
         remove: false
       when: remove | bool and remove_data | bool and not use_docker | bool
 
-    - name: Retirer le conteneur Ollama
+    - name: "{{ qwen_i18n[qwen_lang].remove_container }}"
       ansible.builtin.command: docker rm -f ollama
       register: removed_container
       changed_when: removed_container.rc == 0
@@ -263,7 +325,7 @@
         'No such container' not in removed_container.stderr
       when: remove | bool and use_docker | bool
 
-    - name: Retirer le volume des modèles
+    - name: "{{ qwen_i18n[qwen_lang].remove_volume }}"
       ansible.builtin.command: docker volume rm ollama
       register: removed_volume
       changed_when: removed_volume.rc == 0
