@@ -85,6 +85,34 @@
       ]
     },
     {
+      "id": "qwen-3-8-27b",
+      "name": "Qwen 3.8 27B",
+      "category": "AI",
+      "description": "Installe Ollama et télécharge qwen3.8:27b (18 Go, https://ollama.com/library/qwen3.8). Il faut environ 24 Go de RAM et 20 Go de disque libre. Docker décoché : sur la machine. Docker coché : dans un conteneur. Le retrait enlève le service. Les modèles partent si on le demande. Pour ignorer la vérification RAM et disque : force=true.",
+      "playbook": "playbooks/qwen-3-8-27b/main.yml",
+      "remove": true,
+      "options": [
+        {
+          "key": "model",
+          "label": "Modèle",
+          "type": "text",
+          "default": "qwen3.8:27b"
+        },
+        {
+          "key": "use_docker",
+          "label": "Docker",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "force",
+          "label": "Forcer (ignorer la vérification RAM et disque)",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
       "id": "coturn",
       "name": "Coturn (relais TURN partagé)",
       "category": "Communication",
