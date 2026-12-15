@@ -1,0 +1,83 @@
+---
+- name: T4C client
+  hosts: localhost
+  connection: local
+  become: true
+  vars:
+    navigateur: false
+    deploy_dir: /opt/t4c
+    client_origine: ""
+    serveur_pub: ""
+    emsdk: /opt/emsdk
+    site_dest: ""
+    git_base: https://fj.deter-mi.net/tll
+  tasks:
+    - name: Cloner le protocole
+      ansible.builtin.git:
+        repo: "{{ git_base }}/protocole.git"
+        dest: "{{ deploy_dir }}/protocole"
+        depth: 1
+
+    - name: Cloner le client
+      ansible.builtin.git:
+        repo: "{{ git_base }}/client.git"
+        dest: "{{ deploy_dir }}/client"
+        depth: 1
+
+    - name: Cloner le dépôt web
+      ansible.builtin.git:
+        repo: "{{ git_base }}/web.git"
+        dest: "{{ deploy_dir }}/web"
+        depth: 1
+      when: navigateur | bool
+
+    - name: Exiger la destination de publication
+      ansible.builtin.fail:
+        msg: "Indiquez la destination utilisateur@hôte:dossier/."
+      when: navigateur | bool and (':' not in site_dest)
+
+    - name: Voir si les fichiers du jeu sont déjà là
+      ansible.builtin.stat:
+        path: "{{ deploy_dir }}/client/runtime/english.elng"
+      register: fichiers_jeu
+
+    - name: Copier les fichiers du jeu
+      ansible.builtin.command:
+        argv:
+          - "{{ deploy_dir }}/client/scripts/copy_runtime_assets.sh"
+      environment:
+        T4C_ORIGINAL_CLIENT: "{{ client_origine }}"
+      when: not fichiers_jeu.stat.exists
+
+    - name: Poser serveur.pub
+      ansible.builtin.copy:
+        src: "{{ serveur_pub }}"
+        dest: "{{ deploy_dir }}/client/runtime/serveur.pub"
+        mode: "0644"
+        remote_src: true
+      when: (serveur_pub | length) > 0
+
+    - name: Construire le client Linux
+      ansible.builtin.command:
+        argv:
+          - "{{ deploy_dir }}/client/scripts/setup_from_clone.sh"
+      environment:
+        T4C_ORIGINAL_CLIENT: "{{ client_origine }}"
+        T4C_PROTOCOLE: "{{ deploy_dir }}/protocole"
+      when: not navigateur | bool
+
+    - name: Construire le client navigateur
+      ansible.builtin.command:
+        argv:
+          - "{{ deploy_dir }}/web/scripts/construire.sh"
+      environment:
+        EMSDK: "{{ emsdk }}"
+        T4C_CLIENT: "{{ deploy_dir }}/client"
+      when: navigateur | bool
+
+    - name: Publier le client navigateur
+      ansible.builtin.command:
+        argv:
+          - "{{ deploy_dir }}/web/scripts/publier.sh"
+          - "{{ site_dest }}"
+      when: navigateur | bool

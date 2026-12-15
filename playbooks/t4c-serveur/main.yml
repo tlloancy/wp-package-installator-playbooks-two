@@ -1,0 +1,117 @@
+---
+- name: T4C serveur
+  hosts: localhost
+  connection: local
+  become: true
+  vars:
+    use_docker: false
+    remove: false
+    deploy_dir: /opt/t4c
+    pack_dir: /opt/t4c-pack
+    domaine: ""
+    web_port: 8088
+    udp_port: 11677
+    git_base: https://fj.deter-mi.net/tll
+  tasks:
+    - name: Vérifier le pack
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ pack_dir }}/T4CServer.ini"
+        - "{{ pack_dir }}/WDA/NPCs.WDA"
+      register: pack_fichiers
+      when: not remove | bool
+
+    - name: Refuser un pack incomplet
+      ansible.builtin.fail:
+        msg: "Le pack est incomplet. Il faut T4CServer.ini et WDA/NPCs.WDA dans {{ pack_dir }}."
+      when: not remove | bool and (pack_fichiers.results | selectattr('stat.exists', 'equalto', false) | list | length > 0)
+
+    - name: Exiger le domaine pour la pile Docker
+      ansible.builtin.fail:
+        msg: "Indiquez le domaine des navigateurs."
+      when: not remove | bool and use_docker | bool and (domaine | length == 0)
+
+    - name: Cloner le protocole
+      ansible.builtin.git:
+        repo: "{{ git_base }}/protocole.git"
+        dest: "{{ deploy_dir }}/protocole"
+        depth: 1
+      when: not remove | bool
+
+    - name: Cloner le serveur
+      ansible.builtin.git:
+        repo: "{{ git_base }}/server.git"
+        dest: "{{ deploy_dir }}/serveur"
+        depth: 1
+      when: not remove | bool
+
+    - name: Cloner le dépôt web
+      ansible.builtin.git:
+        repo: "{{ git_base }}/web.git"
+        dest: "{{ deploy_dir }}/web"
+        depth: 1
+      when: not remove | bool and use_docker | bool
+
+    - name: Installer la pile Docker
+      ansible.builtin.command:
+        argv:
+          - ./installer.sh
+      args:
+        chdir: "{{ deploy_dir }}/web/deploiement"
+      environment:
+        T4C_DOMAINE: "{{ domaine }}"
+        T4C_PACK: "{{ pack_dir }}"
+        T4C_WEB_PORT: "{{ web_port }}"
+        T4C_UDP_PORT: "{{ udp_port }}"
+        T4C_DB_USER: t4c
+        T4C_SITE: "{{ deploy_dir }}/site"
+      when: not remove | bool and use_docker | bool
+
+    - name: Installer le serveur sur la machine
+      ansible.builtin.command:
+        argv:
+          - "{{ deploy_dir }}/serveur/scripts/installer.sh"
+          - "{{ deploy_dir }}/travail"
+      environment:
+        T4C_PACK: "{{ pack_dir }}"
+        T4C_PROTOCOLE: "{{ deploy_dir }}/protocole"
+        T4C_UDP_PORT: "{{ udp_port }}"
+      when: not remove | bool and not use_docker | bool
+
+    - name: Arrêter la pile Docker
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - --project-directory
+          - "{{ deploy_dir }}/web/deploiement"
+          - -f
+          - "{{ deploy_dir }}/web/deploiement/compose.yaml"
+          - down
+      register: pile_arretee
+      changed_when: pile_arretee.rc == 0
+      failed_when: pile_arretee.rc != 0 and 'no configuration file' not in (pile_arretee.stderr | lower)
+      when: remove | bool and use_docker | bool
+
+    - name: Lire le pid du serveur natif
+      ansible.builtin.slurp:
+        src: "{{ deploy_dir }}/travail/lanceur.pid"
+      register: lanceur
+      failed_when: false
+      when: remove | bool and not use_docker | bool
+
+    - name: Arrêter le serveur natif
+      ansible.builtin.shell: |
+        set -euo pipefail
+        pid="$(tr -d '[:space:]' < "{{ deploy_dir }}/travail/lanceur.pid")"
+        pgid="$(ps -o pgid= -p "$pid" | tr -d ' ')"
+        if [ -n "$pgid" ]; then
+          kill -TERM -"$pgid"
+        fi
+      args:
+        executable: /bin/bash
+      register: natif_arrete
+      changed_when: natif_arrete.rc == 0
+      failed_when: false
+      when: remove | bool and not use_docker | bool and lanceur is succeeded and (lanceur.content | default('') | length > 0)
