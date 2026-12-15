@@ -186,6 +186,110 @@
           "default": "4.18.0-debian"
         }
       ]
+    },
+    {
+      "id": "t4c-client",
+      "name": "T4C client",
+      "category": "Games",
+      "description": "Navigateur décoché : client Linux, compilé sur la machine (SDL3). Navigateur coché : client du navigateur, construit avec emsdk et publié vers le site. Il n'y a pas de conteneur pour le client.",
+      "playbook": "playbooks/t4c-client/main.yml",
+      "remove": false,
+      "options": [
+        {
+          "key": "navigateur",
+          "label": "Navigateur",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "deploy_dir",
+          "label": "Dossier des dépôts",
+          "type": "text",
+          "default": "/opt/t4c"
+        },
+        {
+          "key": "client_origine",
+          "label": "Installation d'origine du jeu",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "serveur_pub",
+          "label": "Fichier serveur.pub",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "emsdk",
+          "label": "Dossier emsdk (client navigateur)",
+          "type": "text",
+          "default": "/opt/emsdk"
+        },
+        {
+          "key": "site_dest",
+          "label": "Destination de publication (utilisateur@hôte:dossier/)",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "git_base",
+          "label": "Origine git",
+          "type": "text",
+          "default": "https://fj.deter-mi.net/tll"
+        }
+      ]
+    },
+    {
+      "id": "t4c-serveur",
+      "name": "T4C serveur",
+      "category": "Games",
+      "description": "Installe le serveur de jeu. Docker décoché : compilation et démarrage sur la machine. Docker coché : la pile (base, serveur, relais, page). Le pack (T4CServer.ini et WDA) reste un dossier à part.",
+      "playbook": "playbooks/t4c-serveur/main.yml",
+      "remove": true,
+      "options": [
+        {
+          "key": "use_docker",
+          "label": "Docker",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "deploy_dir",
+          "label": "Dossier des dépôts",
+          "type": "text",
+          "default": "/opt/t4c"
+        },
+        {
+          "key": "pack_dir",
+          "label": "Dossier du pack",
+          "type": "text",
+          "default": "/opt/t4c-pack"
+        },
+        {
+          "key": "domaine",
+          "label": "Domaine des navigateurs (pile Docker)",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "web_port",
+          "label": "Port de la page sur la machine",
+          "type": "number",
+          "default": 8088
+        },
+        {
+          "key": "udp_port",
+          "label": "Port UDP",
+          "type": "number",
+          "default": 11677
+        },
+        {
+          "key": "git_base",
+          "label": "Origine git",
+          "type": "text",
+          "default": "https://fj.deter-mi.net/tll"
+        }
+      ]
     }
   ]
 }
