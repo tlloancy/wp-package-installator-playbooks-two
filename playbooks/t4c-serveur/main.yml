@@ -11,6 +11,7 @@
     domaine: ""
     web_port: 8088
     udp_port: 11677
+    reseau: 172.30.114
     git_base: https://fj.deter-mi.net/tll
   tasks:
     - name: Vérifier le pack
@@ -64,6 +65,7 @@
         T4C_PACK: "{{ pack_dir }}"
         T4C_WEB_PORT: "{{ web_port }}"
         T4C_UDP_PORT: "{{ udp_port }}"
+        T4C_RESEAU: "{{ reseau }}"
         T4C_DB_USER: t4c
         T4C_SITE: "{{ deploy_dir }}/site"
       when: not remove | bool and use_docker | bool

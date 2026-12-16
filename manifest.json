@@ -284,6 +284,12 @@
           "default": 11677
         },
         {
+          "key": "reseau",
+          "label": "Plage IP (trois premiers octets)",
+          "type": "text",
+          "default": "172.30.114"
+        },
+        {
           "key": "git_base",
           "label": "Origine git",
           "type": "text",
